@@ -1,0 +1,6 @@
+:PROPERTIES:
+:ID:       hub-rust
+:ROAM_ALIASES: "Rust lang"
+:END:
+#+title: Rust
+#+filetags: :umbrella:

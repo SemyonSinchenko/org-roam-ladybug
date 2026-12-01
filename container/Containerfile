@@ -1,0 +1,49 @@
+# org-roam-lbug MCP server.
+#
+#   podman build -t org-roam-lbug -f container/Containerfile .
+#
+# Read-only (notes mounted :ro, no network):
+#   podman run -i --rm --network=none \
+#     -v ~/org/roam:/notes:ro -v org-roam-lbug-data:/data \
+#     org-roam-lbug
+#
+# Link curation that may write to the notes:
+#   podman run -i --rm --network=none \
+#     -v ~/org/roam:/notes -v org-roam-lbug-data:/data \
+#     org-roam-lbug --mode curate --allow-apply
+#
+# The image needs network only at build time (MELPA, lbug release).
+ARG EMACS_IMAGE=silex/emacs:30.2-debian
+FROM ${EMACS_IMAGE}
+
+ARG LBUG_VERSION=0.23.1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl diffutils \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LBUG_VERSION}/lbug_cli-linux-$(uname -m).tar.gz" \
+    | tar xz -C /usr/local/bin lbug \
+ && lbug --version
+
+# Packages live outside $HOME so the server runs under any --user.
+ENV ORG_ROAM_LBUG_ELPA=/opt/elpa
+RUN emacs --batch --eval "(progn \
+      (require 'package) \
+      (setq package-user-dir \"/opt/elpa\") \
+      (add-to-list 'package-archives '(\"melpa\" . \"https://melpa.org/packages/\") t) \
+      (package-initialize) (package-refresh-contents) \
+      (package-install 'org-roam))" \
+ && chmod -R a+rX /opt/elpa
+
+COPY org-roam-lbug*.el /opt/org-roam-lbug/
+COPY bin/org-roam-lbug-mcp /opt/org-roam-lbug/bin/
+# The gptel frontend is for interactive Emacs only.
+RUN rm /opt/org-roam-lbug/org-roam-lbug-gptel.el \
+ && emacs --batch --eval "(progn (require 'package) (setq package-user-dir \"/opt/elpa\") \
+      (package-initialize) (add-to-list 'load-path \"/opt/org-roam-lbug\") \
+      (byte-recompile-directory \"/opt/org-roam-lbug\" 0))" \
+ && chmod -R a+rX /opt/org-roam-lbug
+
+ENV HOME=/tmp
+VOLUME ["/notes", "/data"]
+ENTRYPOINT ["/opt/org-roam-lbug/bin/org-roam-lbug-mcp", "--roam-dir", "/notes", "--db", "/data/org-roam.lbug"]

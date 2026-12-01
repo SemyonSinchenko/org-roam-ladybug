@@ -1,0 +1,12 @@
+#!/bin/sh
+# Run the org-roam-lbug MCP server (stdio).  Arguments go to the server:
+#   org-roam-lbug-mcp --roam-dir ~/org/roam --db ~/.cache/org-roam.lbug [--mode curate] ...
+# Environment:
+#   EMACS                 Emacs binary (default: emacs)
+#   ORG_ROAM_LBUG_ELPA    package directory holding org-roam and its dependencies
+#                         (default: Emacs' package-user-dir)
+set -eu
+DIR=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+exec "${EMACS:-emacs}" -Q --batch \
+  --eval "(progn (require 'package) (let ((d (getenv \"ORG_ROAM_LBUG_ELPA\"))) (when d (setq package-user-dir d))) (package-initialize))" \
+  -L "$DIR" -l org-roam-lbug-mcp -f org-roam-lbug-mcp-main -- "$@"

@@ -1,0 +1,45 @@
+#+title: org-roam-lbug
+
+A read-only [[https://ladybugdb.com][LadybugDB]] copy of your [[https://www.orgroam.com][org-roam]] graph, for agentic use and AI integration.
+
+- Org files stay the single source of truth. The graph is a disposable
+  snapshot, rebuilt from them at any time.
+- It is not a replacement for org-roam: org-roam and its UI keep working as
+  before, and your =org-roam.db= is never touched.
+- LLM agents get a Cypher-queryable graph (notes, links, tags, hubs, text):
+  - as [[https://github.com/karthink/gptel][gptel]] tools inside Emacs;
+  - as an MCP server (Elisp, runs in =emacs --batch= or a container) for any
+    other agent.
+- Optional link curation: an agent proposes link changes in a staging copy of
+  the graph, and deterministic code writes them back to your org files.
+
+* Requirements
+
+- Emacs 30.1+, org-roam 2.3+ (gptel for the gptel tools)
+- the =lbug= CLI on =PATH= ([[https://github.com/LadybugDB/ladybug/releases][LadybugDB releases]])
+
+* Installation
+
+#+begin_src emacs-lisp
+(use-package org-roam-lbug
+  :vc (:url "https://github.com/SemyonSinchenko/org-roam-ladybug.git")
+  :after org-roam
+  :config
+  (org-roam-lbug-autosync-mode 1))
+
+(with-eval-after-load 'gptel
+  (require 'org-roam-lbug-gptel)
+  (org-roam-lbug-gptel-register))
+#+end_src
+
+Run =M-x org-roam-lbug-sync-db= once, then start a gptel prompt with =@org-roam=.
+
+* More
+
+Configuration, the MCP server, the container, link curation and security notes
+are in [[file:README4AGENTS.md][README4AGENTS.md]]. It is written so that you can hand it to your coding
+agent: "add this to my setup".
+
+* License
+
+WTFPL, see [[file:LICENSE][LICENSE]].

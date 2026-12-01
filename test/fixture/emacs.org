@@ -1,0 +1,5 @@
+:PROPERTIES:
+:ID:       hub-emacs
+:END:
+#+title: Emacs
+#+filetags: :umbrella:

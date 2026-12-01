@@ -1,0 +1,12 @@
+/.eask/
+/dist/
+*.elc
+*-autoloads.el
+*.lbug
+*.lbug.wal
+dev/results/
+
+# agents
+.claude
+.claude-container
+.agent-shell

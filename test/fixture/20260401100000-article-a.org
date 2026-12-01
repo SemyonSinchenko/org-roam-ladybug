@@ -1,0 +1,11 @@
+:PROPERTIES:
+:ID:       note-a
+:END:
+#+title: Article A
+#+filetags: :article:
+
+* Summary
+A note about [[id:hub-rust][Rust]] tooling. It also discusses Emacs as an editor.
+
+* Details
+=Emacs= in code must not be linked, nor [[https://emacs.org][Emacs site]].

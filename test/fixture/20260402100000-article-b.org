@@ -1,0 +1,14 @@
+:PROPERTIES:
+:ID:       note-b
+:ROAM_REFS: https://example.com/b
+:END:
+#+title: Article B
+#+filetags: :article:
+
+Intro that links [[id:hub-emacs][Emacs]] twice: [[id:hub-emacs][the editor]].
+
+* Sub topic
+:PROPERTIES:
+:ID:       note-b-sub
+:END:
+The sub node mentions Rust but belongs to its own node.
