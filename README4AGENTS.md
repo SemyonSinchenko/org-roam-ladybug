@@ -95,6 +95,8 @@ Freshness:
 | `org-roam-lbug-gptel-system-prompt` | built-in | system message of the preset |
 | `org-roam-lbug-batch-variables` | org-roam excludes, todo keywords, … | variables forwarded to the batch extractor |
 | `org-roam-lbug-batch-init-file` | `nil` | elisp loaded by the extractor (custom link types, etc.) |
+| `org-roam-lbug-export-keep-blocks` | `("org")` | export block/snippet types kept in bodies |
+| `org-roam-lbug-export-backend` | `org` | backend whose export options apply |
 
 After changing `org-roam-lbug-tools-allow-sync`, call
 `(org-roam-lbug-gptel-register)` again.
@@ -203,6 +205,33 @@ How edits are written:
   org-roam's DB. Finally the graph is rebuilt.
 
 Prompt template: `dev/curation-task.txt`.
+
+## What goes into the graph: Org export rules
+
+Text that Org export would drop is left out of node bodies, and links
+inside it do not become `LINKS` edges. Curation never inserts a link there
+either. The rules are Org's own:
+
+- **Subtrees:** `:noexport:` (or `org-export-exclude-tags`) and `COMMENT`
+  subtrees; with `:export:` select tags, everything else.
+- **Comments:** `# …` lines and `#+begin_comment` blocks.
+- **Drawers, archived trees, tasks, planning, clocks:** as configured by
+  `#+OPTIONS`, `#+EXCLUDE_TAGS`/`#+SELECT_TAGS` and the
+  `org-export-with-*` variables.
+- **Backend-specific blocks:** `#+begin_export latex|html|…` and
+  `@@latex:…@@`. Only types listed in `org-roam-lbug-export-keep-blocks`
+  (default `("org")`) are kept.
+- **Babel `:exports`:** `none` drops the block and its `#+RESULTS`;
+  `results` drops the code and keeps the results. Header arguments are read
+  without evaluating anything. Set `org-export-use-babel` to nil to ignore
+  `:exports`.
+
+Export variables set in the user's init are forwarded to the batch extractor
+(see `org-roam-lbug-batch-variables`) when `ox` is loaded in their Emacs.
+
+Nodes themselves are never dropped. A headline node inside a `:noexport:`
+subtree still exists, with an empty body. `_Meta.links_not_exported` counts
+the org-roam links that were skipped.
 
 ## Graph schema
 

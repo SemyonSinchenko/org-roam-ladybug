@@ -2,8 +2,10 @@
 
 A read-only [[https://ladybugdb.com][LadybugDB]] copy of your [[https://www.orgroam.com][org-roam]] graph, for agentic use and AI integration.
 
-- Org files stay the single source of truth. The graph is a disposable
-  snapshot, rebuilt from them at any time.
+- Org files stay the single source of truth. What Org export would drop
+  (=:noexport:=, comments, =#+begin_export latex=, =:exports none=, …) is
+  left out of the graph too.
+- The graph is a disposable snapshot, rebuilt from the files at any time.
 - It is not a replacement for org-roam: org-roam and its UI keep working as
   before, and your =org-roam.db= is never touched.
 - LLM agents get a Cypher-queryable graph (notes, links, tags, hubs, text):

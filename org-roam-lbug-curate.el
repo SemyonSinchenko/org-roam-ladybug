@@ -29,6 +29,7 @@
 ;;; Code:
 
 (require 'org-roam-lbug)
+(require 'org-roam-lbug-export)
 (require 'org-element)
 
 (defcustom org-roam-lbug-curate-staging-file nil
@@ -255,7 +256,9 @@ outside HOLES, whose text matches `org-roam-lbug-curate-related-regexp'."
   "Add a link to DST (TITLE, ALIASES) in the node at LEVEL/POS.
 Return a short description of what was done."
   (pcase-let* ((`(,beg . ,end) (org-roam-lbug-curate--node-region level pos))
-               (holes (org-roam-lbug-curate--child-holes beg end level))
+               ;; Never link inside child nodes or text that export drops.
+               (holes (append (org-roam-lbug-curate--child-holes beg end level)
+                              (ignore-errors (org-roam-lbug-export-excluded-ranges))))
                (names (seq-filter #'org-string-nw-p (cons title aliases)))
                (mention (and org-roam-lbug-curate-inline names
                              (org-roam-lbug-curate--mention beg end holes names))))

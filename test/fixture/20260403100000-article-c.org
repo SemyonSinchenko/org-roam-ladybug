@@ -1,0 +1,50 @@
+:PROPERTIES:
+:ID:       note-c
+:END:
+#+title: Article C
+
+Visible intro about [[id:hub-rust][Rust]].
+
+#+begin_export latex
+\section{LaTeX only} Emacs [[id:hub-emacs][Emacs]]
+#+end_export
+
+#+begin_export html
+<b>html only</b>
+#+end_export
+
+#+begin_export org
+ORG-BLOCK-KEPT
+#+end_export
+
+Inline @@latex:\LaTeX{}@@ snippet and @@org:ORG-SNIPPET@@.
+
+# a comment line LINE-COMMENT
+#+begin_comment
+BLOCK-COMMENT
+#+end_comment
+
+#+begin_src python :exports none
+HIDDEN_CODE = 1
+#+end_src
+
+#+RESULTS:
+: HIDDEN_RESULT
+
+#+begin_src python :exports results
+RESULTS_ONLY_CODE = 2
+#+end_src
+
+#+RESULTS:
+: SHOWN_RESULT
+
+#+begin_src python
+DEFAULT_CODE = 3
+#+end_src
+
+* Secret :noexport:
+NOEXPORT-TEXT [[id:hub-emacs][Emacs]]
+* COMMENT Commented heading
+COMMENTED-TEXT
+* Public
+PUBLIC-TEXT

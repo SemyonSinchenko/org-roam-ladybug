@@ -80,7 +80,20 @@ cannot be forwarded via `org-roam-lbug-batch-variables'."
     org-todo-keywords
     org-use-tag-inheritance
     org-tags-exclude-from-inheritance
-    org-link-abbrev-alist)
+    org-link-abbrev-alist
+    ;; Export rules (see `org-roam-lbug-export').
+    org-export-exclude-tags
+    org-export-select-tags
+    org-export-with-tasks
+    org-export-with-archived-trees
+    org-export-with-drawers
+    org-export-with-planning
+    org-export-with-clocks
+    org-export-with-inlinetasks
+    org-export-use-babel
+    org-babel-default-header-args
+    org-roam-lbug-export-backend
+    org-roam-lbug-export-keep-blocks)
   "Variables whose values are forwarded to the batch extractor.
 Only values that can be printed readably are forwarded."
   :type '(repeat symbol))
@@ -101,7 +114,7 @@ Only values that can be printed readably are forwarded."
   "Idle seconds to wait after an org-roam update before syncing."
   :type 'number)
 
-(defconst org-roam-lbug-indexer-version "1"
+(defconst org-roam-lbug-indexer-version "2"
   "Version of the extraction logic and graph schema.
 Bump this when the schema or the extractor output changes, so existing
 snapshots are recognized as outdated.")

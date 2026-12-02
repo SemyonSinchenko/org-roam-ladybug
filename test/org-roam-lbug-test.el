@@ -54,6 +54,7 @@
 
 ;;;; Integration
 
+
 (defmacro org-roam-lbug-test--with-graph (&rest body)
   "Run BODY with a fresh copy of the fixture built into a snapshot."
   (declare (indent 0))
@@ -81,7 +82,7 @@
     (let ((nodes (org-roam-lbug-execute
                   "MATCH (n:Node) RETURN n.id AS id, n.level AS level, n.is_hub AS hub, n.aliases AS al, n.refs AS refs, n.created AS c ORDER BY id")))
       (should (equal (mapcar (lambda (r) (alist-get 'id r)) nodes)
-                     '("hub-emacs" "hub-rust" "note-a" "note-b" "note-b-sub")))
+                     '("hub-emacs" "hub-rust" "note-a" "note-b" "note-b-sub" "note-c")))
       (should (equal (alist-get 'hub (assoc-default "hub-rust" (mapcar (lambda (r) (cons (alist-get 'id r) r)) nodes)))
                      "True"))
       (should (equal (alist-get 'al (nth 1 nodes)) "[Rust lang]"))
@@ -101,6 +102,34 @@
                    '(((c . "note-b-sub") (p . "note-b")))))
     (should (equal (plist-get (org-roam-lbug-staleness) :changed) nil))))
 
+(ert-deftest org-roam-lbug-test-export-rules ()
+  "Text and links that Org export drops are not in the graph."
+  (org-roam-lbug-test--with-graph
+    (let ((body (alist-get 'b (car (org-roam-lbug-execute
+                                    "MATCH (n:Node {id:'note-c'}) RETURN n.body AS b")))))
+      (dolist (kept '("Visible intro" "ORG-BLOCK-KEPT" "ORG-SNIPPET" "SHOWN_RESULT"
+                      "DEFAULT_CODE" "PUBLIC-TEXT"))
+        (should (string-match-p kept body)))
+      (dolist (dropped '("LaTeX only" "html only" "LaTeX{}" "LINE-COMMENT" "BLOCK-COMMENT"
+                         "HIDDEN_CODE" "HIDDEN_RESULT" "RESULTS_ONLY_CODE"
+                         "NOEXPORT-TEXT" "COMMENTED-TEXT"))
+        (should-not (string-match-p (regexp-quote dropped) body))))
+    ;; The Emacs link in the :noexport: subtree is not an edge.
+    (should (equal (org-roam-lbug-execute
+                    "MATCH (:Node {id:'note-c'})-[:LINKS]->(b) RETURN b.id AS d")
+                   '(((d . "hub-rust")))))
+    (should (equal (cdr (assoc "links_not_exported" (org-roam-lbug-meta))) "1"))
+    ;; Curation never links a mention inside dropped text.
+    (let ((staging (org-roam-lbug-curate-begin))
+          (f (expand-file-name "20260403100000-article-c.org" roam)))
+      (org-roam-lbug-execute
+       "MATCH (a:Node {id:'note-c'}), (b:Node {id:'hub-emacs'}) CREATE (a)-[:LINKS]->(b)" staging)
+      (let ((res (org-roam-lbug-curate-apply (org-roam-lbug-curate-diff))))
+        (should (string-match-p "added under" (nth 2 (car (plist-get res :results))))))
+      (let ((text (with-temp-buffer (insert-file-contents f) (buffer-string))))
+        (should (string-match-p "LaTeX only} Emacs \\[\\[id:hub-emacs" text))
+        (should (string-match-p "\\* Related\n- \\[\\[id:hub-emacs\\]\\[Emacs\\]\\]" text))))))
+
 (ert-deftest org-roam-lbug-test-staleness ()
   (org-roam-lbug-test--with-graph
     (let ((f (expand-file-name "20260401100000-article-a.org" roam)))
@@ -116,7 +145,7 @@
 (ert-deftest org-roam-lbug-test-tools ()
   (org-roam-lbug-test--with-graph
     (should (string-match-p "\"note-a\"" (org-roam-lbug-tools-search "tooling")))
-    (should (string-match-p "\"linked_from_count\":1"
+    (should (string-match-p "\"linked_from_count\":2"
                             (org-roam-lbug-tools-node "rust lang")))
     (should (string-prefix-p "Error: query rejected"
                              (org-roam-lbug-tools-query "CREATE (:Node {id:'x'})")))
@@ -162,7 +191,8 @@
                         "MATCH (a:Node)-[:LINKS]->(b:Node) RETURN a.id AS s, b.id AS d ORDER BY s, d")
                        '(((s . "note-a") (d . "hub-emacs"))
                          ((s . "note-a") (d . "hub-rust"))
-                         ((s . "note-b") (d . "hub-rust")))))))))
+                         ((s . "note-b") (d . "hub-rust"))
+                         ((s . "note-c") (d . "hub-rust")))))))))
 
 (ert-deftest org-roam-lbug-test-curate-stale ()
   (org-roam-lbug-test--with-graph

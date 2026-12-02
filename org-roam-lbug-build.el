@@ -21,6 +21,7 @@
 ;;; Code:
 
 (require 'org-roam-lbug)
+(require 'org-roam-lbug-export)
 (require 'org)
 
 (defconst org-roam-lbug-build--batch-size 200
@@ -135,16 +136,24 @@ HOLES is a list of (BEG . END) ranges."
 (defun org-roam-lbug-build--scan-file (file nodes links)
   "Compute bodies, parents and link contexts for FILE.
 NODES are node rows of FILE: (id level pos).  LINKS are link rows whose
-source is in FILE: (source dest pos).  Return a plist with :bodies
-\(hash id -> text), :parents (alist child -> parent) and :contexts
-\(hash (source . dest) -> text)."
+source is in FILE: (source dest pos).  Text that Org export would drop
+is left out (see `org-roam-lbug-export-excluded-ranges').  Return a
+plist with :bodies (hash id -> text), :parents (alist child -> parent),
+:contexts (hash (source . dest) -> text) and :hidden (the LINKS rows
+inside dropped text)."
   (let ((bodies (make-hash-table :test #'equal))
         (contexts (make-hash-table :test #'equal))
-        (parents nil))
+        (parents nil)
+        (hidden nil))
     (with-temp-buffer
       (insert-file-contents file)
       (let ((org-mode-hook nil))
         (delay-mode-hooks (org-mode)))
+      (let ((excluded (condition-case err
+                          (org-roam-lbug-export-excluded-ranges)
+                        (error (message "org-roam-lbug: export rules failed on %s: %s"
+                                        file (error-message-string err))
+                               nil))))
       ;; Region of every node: (id level beg end body-beg).
       (let ((regions
              (mapcar
@@ -172,7 +181,8 @@ source is in FILE: (source dest pos).  Return a plist with :bodies
                        (org-roam-lbug-build--clean-body
                         (org-roam-lbug-build--subtract
                          body-beg end
-                         (mapcar (lambda (o) (cons (nth 2 o) (nth 3 o))) inner)))
+                         (append excluded
+                                 (mapcar (lambda (o) (cons (nth 2 o) (nth 3 o))) inner))))
                        bodies))
             (when (> level 0)
               ;; Parent: innermost other node whose region contains BEG.
@@ -186,10 +196,12 @@ source is in FILE: (source dest pos).  Return a plist with :bodies
                 (when parent (push (cons id (car parent)) parents)))))))
       (dolist (l links)
         (pcase-let ((`(,src ,dst ,pos) l))
-          (unless (gethash (cons src dst) contexts)
-            (when (<= (point-min) pos (point-max))
-              (puthash (cons src dst) (org-roam-lbug-build--context pos) contexts))))))
-    (list :bodies bodies :parents parents :contexts contexts)))
+          (cond
+           ((org-roam-lbug-export-excluded-p pos excluded) (push l hidden))
+           ((gethash (cons src dst) contexts))
+           ((<= (point-min) pos (point-max))
+            (puthash (cons src dst) (org-roam-lbug-build--context pos) contexts))))))
+    (list :bodies bodies :parents parents :contexts contexts :hidden hidden))))
 
 ;;;; Collect
 
@@ -219,16 +231,8 @@ Nodes tagged with one of HUB-TAGS are marked as hubs."
          (parents nil)
          (link-counts (make-hash-table :test #'equal))
          (link-order nil)
+         (hidden (make-hash-table :test #'equal))
          (dangling 0))
-    ;; Aggregate links per (source . dest).
-    (dolist (l id-links)
-      (pcase-let ((`(,src ,dst ,_pos) l))
-        (cond
-         ((not (gethash dst node-ids)) (cl-incf dangling))
-         ((equal src dst))
-         (t (unless (gethash (cons src dst) link-counts)
-              (push (cons src dst) link-order))
-            (cl-incf (gethash (cons src dst) link-counts 0))))))
     ;; Per-file text extraction.
     (dolist (f files)
       (let* ((file (car f))
@@ -242,9 +246,20 @@ Nodes tagged with one of HUB-TAGS are marked as hubs."
                          flinks)))
               (maphash (lambda (k v) (puthash k v bodies)) (plist-get scan :bodies))
               (maphash (lambda (k v) (puthash k v contexts)) (plist-get scan :contexts))
-              (setq parents (append (plist-get scan :parents) parents)))
+              (setq parents (append (plist-get scan :parents) parents))
+              (dolist (l (plist-get scan :hidden)) (puthash l t hidden)))
           (error (message "org-roam-lbug: skipping text of %s: %s"
                           file (error-message-string err))))))
+    ;; Aggregate links per (source . dest).
+    (dolist (l id-links)
+      (pcase-let ((`(,src ,dst ,_pos) l))
+        (cond
+         ((gethash l hidden))           ; in text that export drops
+         ((not (gethash dst node-ids)) (cl-incf dangling))
+         ((equal src dst))
+         (t (unless (gethash (cons src dst) link-counts)
+              (push (cons src dst) link-order))
+            (cl-incf (gethash (cons src dst) link-counts 0))))))
     (list
      :files
      (mapcar (lambda (f)
@@ -283,7 +298,8 @@ Nodes tagged with one of HUB-TAGS are marked as hubs."
                      :context (gethash k contexts)))
              (nreverse link-order))
      :parents parents
-     :dangling dangling)))
+     :dangling dangling
+     :hidden (hash-table-count hidden))))
 
 ;;;; Write
 
@@ -365,7 +381,8 @@ LBUG is the CLI to use; ROAM-DIR and HUB-TAGS are recorded in _Meta."
                  ("fingerprint" . ,fingerprint)
                  ("nodes" . ,(number-to-string (length (plist-get data :nodes))))
                  ("links" . ,(number-to-string (length (plist-get data :links))))
-                 ("dangling_links" . ,(number-to-string (plist-get data :dangling))))))
+                 ("dangling_links" . ,(number-to-string (plist-get data :dangling)))
+                 ("links_not_exported" . ,(number-to-string (plist-get data :hidden))))))
     (make-directory (file-name-directory db-file) t)
     (dolist (f (list tmp (concat tmp ".wal")))
       (when (file-exists-p f) (delete-file f)))
